@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Air Quality Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+/* MODAL */
+.modal {
+display: none;
+position: fixed;
+z-index: 999;
+inset: 0;
+background: rgba(0,0,0,0.7);
+backdrop-filter: blur(6px);
+justify-content: center;
+align-items: center;
+}
+
+.modal-content {
+width: 70%;
+height: 70%;
+background: linear-gradient(145deg, rgba(30,41,59,0.9), rgba(15,23,42,0.95));
+border-radius: 18px;
+padding: 20px;
+position: relative;
+box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+}
+
+#modalChart {
+width: 100% !important;
+height: 100% !important;
+}
+
+#closeModal {
+position: absolute;
+top: 10px;
+right: 15px;
+font-size: 26px;
+cursor: pointer;
+color: #e2e8f0;
+}
+
+/* ACTIVE NAV */
+.nav-item.active {
+background: rgba(59,130,246,0.25);
+opacity: 1;
+}
+
+/* FADE IN SECTIONS */
+.section {
+padding: 40px 25px;
+min-height: 100vh;
+opacity: 0;
+transform: translateY(20px);
+transition: 0.6s ease;
+}
+
+.section.visible {
+opacity: 1;
+transform: translateY(0);
+}
+
+/* BETTER HEADINGS */
+h2 {
+font-size: 26px;
+margin-bottom: 20px;
+color: #cbd5f5;
+}
+
+/* IMPROVED TEXT */
+p {
+max-width: 700px;
+line-height: 1.6;
+opacity: 0.85;
+}
+
+/* SMOOTH SCROLL OFFSET FIX */
+html {
+scroll-padding-top: 20px;
+}
+
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+  background: radial-gradient(circle at 20% 10%, #0f2a4a, #020617);
+  color: #e2e8f0;
+  display: flex;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px;
+  background: linear-gradient(180deg, rgba(15,23,42,0.95), rgba(2,6,23,0.95));
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  position: fixed;
+  height: 100vh;
+  border-right: 1px solid rgba(255,255,255,0.05);
+}
+
+.sidebar h2 {
+  color: #cbd5f5;
+}
+
+.nav-item {
+  cursor: pointer;
+  padding: 10px;
+  border-radius: 10px;
+  opacity: 0.6;
+  transition: 0.3s;
+}
+
+.nav-item:hover {
+  background: rgba(59,130,246,0.2);
+  opacity: 1;
+}
+
+/* MAIN */
+.main {
+  margin-left: 220px; /* slightly more than sidebar */
+  width: calc(100% - 220px);
+  min-height: 100vh;
+}
+
+/* SECTIONS */
+.section {
+  padding: 30px;
+  /* min-height: 100vh; */
+}
+
+/* CARDS */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+}
+
+.card {
+  background: linear-gradient(145deg, rgba(30,41,59,0.7), rgba(15,23,42,0.9));
+  border-radius: 18px;
+  padding: 15px;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(59,130,246,0.15);
+  box-shadow:
+    0 10px 30px rgba(0,0,0,0.7),
+    inset 0 1px 1px rgba(255,255,255,0.05);
+  transition: 0.3s ease;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 15px 40px rgba(0,0,0,0.9),
+    0 0 15px rgba(59,130,246,0.2);
+}
+
+.card-title {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.card-value {
+  font-size: 26px;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+/* MINI BAR */
+.bar {
+  height: 6px;
+  margin-top: 10px;
+  background: rgba(59,130,246,0.15);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+  box-shadow: 0 0 10px rgba(59,130,246,0.6);
+}
+
+/* CHARTS */
+.charts {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 15px;
+  margin-top: 20px;
+  height: 400px;
+}
+
+.chart-box {
+  background: linear-gradient(145deg, rgba(30,41,59,0.7), rgba(15,23,42,0.9));
+  border-radius: 18px;
+  padding: 10px;
+  border: 1px solid rgba(59,130,246,0.15);
+  box-shadow:
+    0 10px 30px rgba(0,0,0,0.7),
+    inset 0 1px 1px rgba(255,255,255,0.05);
+  transition: 0.3s;
+}
+
+.chart-box:hover {
+  transform: translateY(-2px);
+}
+
+.small-charts {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 15px;
+}
+
+canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* TEXT */
+h2 {
+  margin-bottom: 10px;
+}
+</style>
+
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar">
+  <h2>🌍 AQ Dashboard</h2>
+  <div class="nav-item" onclick="scrollToSection('dashboard')">Dashboard</div>
+  <div class="nav-item" onclick="scrollToSection('sensors')">Sensors</div>
+  <div class="nav-item" onclick="scrollToSection('about')">About</div>
+</div>
+
+<!-- MAIN -->
+
+<div class="main">
+
+  <!-- DASHBOARD -->
+
+  <div id="dashboard" class="section">
+    <h2>Air Monitoring Dashboard</h2>
+
+```
+<div class="cards">
+  <div class="card">
+    <div class="card-title">Temperature</div>
+    <div id="temp" class="card-value">--</div>
+    <div class="bar"><div id="bar-temp" class="bar-fill"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Humidity</div>
+    <div id="hum" class="card-value">--</div>
+    <div class="bar"><div id="bar-hum" class="bar-fill"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Gas Level</div>
+    <div id="gas" class="card-value">--</div>
+    <div class="bar"><div id="bar-gas" class="bar-fill"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Air Quality</div>
+    <div id="status" class="card-value">--</div>
+  </div>
+</div>
+
+<div class="charts">
+  <div class="chart-box">
+    <canvas id="gasChart"></canvas>
+  </div>
+
+  <div class="small-charts">
+    <div class="chart-box">
+      <canvas id="tempChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <canvas id="humChart"></canvas>
+    </div>
+  </div>
+</div>
+```
+
+  </div>
+
+  <!-- SENSORS -->
+
+  <div id="sensors" class="section">
+    <h2>Sensors Used</h2>
+    <p><strong>MQ2 Gas Sensor:</strong> The MQ2 gas sensor is used to detect the presence of gases such as smoke, LPG, methane, and carbon monoxide in the air. It works based on changes in resistance when exposed to different gas concentrations. The sensor provides an analog output that varies depending on the intensity of the gas present. In this project, the MQ2 sensor is used to monitor air quality levels and indicate whether the environment is safe, moderate, or hazardous.</p>
+    <p><strong>DHT11 Sensor:</strong> The DHT11 sensor is a digital sensor used to measure temperature and humidity from the surrounding environment. It contains a thermistor for temperature sensing and a capacitive humidity sensor to detect moisture levels in the air. The sensor provides calibrated digital output, which makes it easy to interface with microcontrollers like the ESP32. Although it is not highly precise, it is reliable, low-cost, and suitable for basic environmental monitoring applications.</p>
+  </div>
+
+  <!-- ABOUT -->
+
+  <div id="about" class="section">
+    <h2>About Project</h2>
+    <p>This project presents an IoT-based air pollution monitoring system developed using the ESP32 microcontroller. The system is designed to measure important environmental parameters such as gas concentration, temperature, and humidity in real time. By integrating sensors like the MQ2 and DHT11, the system continuously collects data from the surroundings and processes it efficiently.
+
+The collected data is transmitted to the ThingSpeak cloud platform using the built-in WiFi capability of the ESP32. This enables remote monitoring and visualization of environmental conditions through a web dashboard. Users can observe trends, analyze data, and understand air quality levels over time using graphical representations.
+
+The system is designed to be low-cost, compact, and easy to implement, making it suitable for students and small-scale applications. Instead of focusing on highly accurate gas measurements, it provides a practical approach by categorizing air quality into levels such as good, moderate, and poor.
+
+Overall, this project demonstrates how IoT technology can be used to build an effective and accessible solution for real-time environmental monitoring and awareness.</p>
+  </div>
+
+</div>
+
+<script>
+
+const sections = document.querySelectorAll(".section");
+const navItems = document.querySelectorAll(".nav-item");
+
+window.addEventListener("scroll", () => {
+  let current = "";
+
+  sections.forEach(section => {
+    const sectionTop = section.offsetTop - 100;
+    if (window.scrollY >= sectionTop) {
+      current = section.getAttribute("id");
+    }
+  });
+
+  navItems.forEach(item => {
+    item.classList.remove("active");
+    if (item.textContent.toLowerCase().includes(current)) {
+      item.classList.add("active");
+    }
+  });
+});
+
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add("visible");
+    }
+  });
+});
+
+document.querySelectorAll(".section").forEach(section => {
+  observer.observe(section);
+});
+
+function scrollToSection(id) {
+  document.getElementById(id).scrollIntoView({ behavior: "smooth" });
+}
+
+const API = "https://api.thingspeak.com/channels/3305507/feeds.json?api_key=R47CT6XHR8L2VA3X&results=20";
+
+let charts = {};
+
+async function loadData() {
+  const res = await fetch(API);
+  const data = await res.json();
+  const feeds = data.feeds;
+
+  const temps = feeds.map(f => Number(f.field1) || 0);
+  const hums = feeds.map(f => Number(f.field2) || 0);
+  const gas = feeds.map(f => Number(f.field3) || 0);
+  const labels = feeds.map(f => f.created_at.slice(11,19));
+
+  document.getElementById("temp").innerText = temps.at(-1) + "°C";
+  document.getElementById("hum").innerText = hums.at(-1) + "%";
+  document.getElementById("gas").innerText = gas.at(-1);
+  document.getElementById("status").innerText = gas.at(-1) < 300 ? "Good" : gas.at(-1) < 700 ? "Moderate" : "Poor";
+
+  document.getElementById("bar-temp").style.width = temps.at(-1) + "%";
+  document.getElementById("bar-hum").style.width = hums.at(-1) + "%";
+  document.getElementById("bar-gas").style.width = gas.at(-1)/10 + "%";
+
+  createChart("gasChart", "Gas Level", gas, labels);
+  createChart("tempChart", "Temperature", temps, labels);
+  createChart("humChart", "Humidity", hums, labels);
+}
+
+function createChart(id, label, data, labels) {
+  if (charts[id]) charts[id].destroy();
+
+  const ctx = document.getElementById(id);
+
+  charts[id] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: label,
+        data,
+        borderColor: "#3b82f6",
+        backgroundColor: "rgba(59,130,246,0.15)",
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+       plugins: {
+        legend: {
+          labels: { color: "#cbd5f5" }
+        }
+      }
+    }
+  });
+
+  // 🔥 ADD CLICK EVENT
+  ctx.onclick = () => openModalChart(data, labels);
+}
+
+setInterval(loadData, 15000);
+loadData();
+
+let modalChart;
+
+function openModalChart(data, labels) {
+  const modal = document.getElementById("chartModal");
+  const ctx = document.getElementById("modalChart");
+
+  modal.style.display = "flex";
+
+  if (modalChart) modalChart.destroy();
+
+  modalChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+  data,
+  borderColor: "#3b82f6",
+  backgroundColor: "rgba(59,130,246,0.15)",
+  fill: true,
+  tension: 0.4,
+
+  pointRadius: 3,                // show dots
+  pointHoverRadius: 6,           // bigger on hover
+  pointBackgroundColor: "#60a5fa",
+  pointBorderWidth: 2,
+  pointBorderColor: "#0f172a"
+}]
+    },
+    options: {
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: {
+    mode: 'nearest',
+    intersect: false
+  },
+  plugins: {
+    tooltip: {
+      enabled: true,
+      backgroundColor: "#020617",
+      titleColor: "#e2e8f0",
+      bodyColor: "#cbd5f5",
+      borderColor: "#3b82f6",
+      borderWidth: 1
+    }
+  }
+}
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  const modal = document.getElementById("chartModal");
+  const closeBtn = document.getElementById("closeModal");
+
+  closeBtn.onclick = () => {
+    modal.style.display = "none";
+  };
+
+  modal.onclick = (e) => {
+    if (e.target.id === "chartModal") {
+      modal.style.display = "none";
+    }
+  };
+
+});
+</script>
+
+
+<!-- CHART MODAL -->
+
+<div id="chartModal" class="modal">
+  <div class="modal-content">
+    <span id="closeModal">&times;</span>
+    <canvas id="modalChart"></canvas>
+  </div>
+</div>
+
+
+</body>
+</html>
